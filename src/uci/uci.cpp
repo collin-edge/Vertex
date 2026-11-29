@@ -107,7 +107,7 @@ bool UCI::receiveCommand(const std::string& line)
 
         std::cout << "option name Hash type spin default 64 min 1 max 4096\n";
         std::cout << "option name QHash type spin default 8 min 1 max 4096\n";
-        std::cout << "option name Threads type spin default 4 min 1 max " << getMaxThreads() << "\n";
+        std::cout << "option name Threads type spin default 1 min 1 max " << getMaxThreads() << "\n";
 
         std::cout << "uciok" << std::endl;
     }

@@ -2,6 +2,7 @@
 
 #include "../../types.h"
 #include "../../position.h"
+#include "../../../intrinsics.h"
 
 // uh thanks chessprogramming.org
 
@@ -89,17 +90,17 @@ namespace PST
     {
         int phase = 0;
 
-        phase += __popcnt64(position.getBitboard(Pieces::makePiece(Color::WHITE, PieceType::KNIGHT)));
-        phase += __popcnt64(position.getBitboard(Pieces::makePiece(Color::BLACK, PieceType::KNIGHT)));
+        phase += popcount64(position.getBitboard(Pieces::makePiece(Color::WHITE, PieceType::KNIGHT)));
+        phase += popcount64(position.getBitboard(Pieces::makePiece(Color::BLACK, PieceType::KNIGHT)));
 
-        phase += __popcnt64(position.getBitboard(Pieces::makePiece(Color::WHITE, PieceType::BISHOP)));
-        phase += __popcnt64(position.getBitboard(Pieces::makePiece(Color::BLACK, PieceType::BISHOP)));
+        phase += popcount64(position.getBitboard(Pieces::makePiece(Color::WHITE, PieceType::BISHOP)));
+        phase += popcount64(position.getBitboard(Pieces::makePiece(Color::BLACK, PieceType::BISHOP)));
 
-        phase += 2 * __popcnt64(position.getBitboard(Pieces::makePiece(Color::WHITE, PieceType::ROOK)));
-        phase += 2 * __popcnt64(position.getBitboard(Pieces::makePiece(Color::BLACK, PieceType::ROOK)));
+        phase += 2 * popcount64(position.getBitboard(Pieces::makePiece(Color::WHITE, PieceType::ROOK)));
+        phase += 2 * popcount64(position.getBitboard(Pieces::makePiece(Color::BLACK, PieceType::ROOK)));
 
-        phase += 4 * __popcnt64(position.getBitboard(Pieces::makePiece(Color::WHITE, PieceType::QUEEN)));
-        phase += 4 * __popcnt64(position.getBitboard(Pieces::makePiece(Color::BLACK, PieceType::QUEEN)));
+        phase += 4 * popcount64(position.getBitboard(Pieces::makePiece(Color::WHITE, PieceType::QUEEN)));
+        phase += 4 * popcount64(position.getBitboard(Pieces::makePiece(Color::BLACK, PieceType::QUEEN)));
 
         return std::min(phase, 24);
     }

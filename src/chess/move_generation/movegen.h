@@ -2,7 +2,7 @@
 
 #include "../types.h"
 #include "../moves.h"
-#include <intrin.h>
+#include "../../intrinsics.h"
 
 struct Position;
 
@@ -19,7 +19,7 @@ struct MoveGenInfo
 
     int checkerCount() const
     {
-        return __popcnt64(checkers);
+        return popcount64(checkers);
     }
 };
 

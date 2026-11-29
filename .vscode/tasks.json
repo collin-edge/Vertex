@@ -2,69 +2,96 @@
     "tasks": [
         {
             "type": "cppbuild",
-            "label": "C/C++: cl.exe build active file",
-            "command": "cl.exe",
+            "label": "Build Vertex (Linux)",
+            "command": "g++",
             "args": [
-                "/Zi",
-                "/EHsc",
-                "/MD",
-                "/nologo",
+                "-std=c++17",
+                "-O3",
+                "-DNDEBUG",
+                "-pthread",
 
-                "/std:c++17",
+                "-I${workspaceFolder}/include",
 
-                "/I${workspaceFolder}\\include",
+                "-o",
+                "${workspaceFolder}/bin/vertex-beta",
 
-                "/Fo${workspaceFolder}\\bin\\",
+                "${workspaceFolder}/src/main.cpp",
 
-                "/Fe${workspaceFolder}\\bin\\vertex_beta.exe",
-                "${workspaceFolder}\\src\\main.cpp",
+                "${workspaceFolder}/src/chess/board.cpp",
+                "${workspaceFolder}/src/chess/position.cpp",
 
-                // enable these four and disable the two above compilation to recompile the opening book compiler
-                
-                //"/Fe${workspaceFolder}\\bin\\book_compiler.exe",
-                //"${workspaceFolder}\\src\\chess\\engine\\opening_book\\book_writer\\book_compiler.cpp",
-                //"${workspaceFolder}\\src\\chess\\engine\\opening_book\\book_writer\\polyglot_book.cpp",
-                //"${workspaceFolder}\\src\\chess\\engine\\opening_book\\book_writer\\polyglot.cpp",
+                "${workspaceFolder}/src/uci/uci.cpp",
 
-                "${workspaceFolder}\\src\\chess\\board.cpp",
-                "${workspaceFolder}\\src\\chess\\position.cpp",
+                "${workspaceFolder}/src/chess/move_generation/attack_tables.cpp",
+                "${workspaceFolder}/src/chess/move_generation/attacks.cpp",
+                "${workspaceFolder}/src/chess/move_generation/movegen.cpp",
 
-                "${workspaceFolder}\\src\\uci\\uci.cpp",
+                "${workspaceFolder}/src/chess/engine/evaluation/evaluation.cpp",
 
-                "${workspaceFolder}\\src\\chess\\move_generation\\attack_tables.cpp",
-                "${workspaceFolder}\\src\\chess\\move_generation\\attacks.cpp",
-                "${workspaceFolder}\\src\\chess\\move_generation\\movegen.cpp",
+                "${workspaceFolder}/src/chess/engine/search.cpp",
+                "${workspaceFolder}/src/chess/engine/search_thread.cpp",
 
-                "${workspaceFolder}\\src\\chess\\engine\\evaluation\\evaluation.cpp",
+                "${workspaceFolder}/src/chess/engine/move_ordering.cpp",
+                "${workspaceFolder}/src/chess/engine/objects/search_stack.cpp",
+                "${workspaceFolder}/src/chess/engine/objects/search_heuristics.cpp",
 
-                "${workspaceFolder}\\src\\chess\\engine\\search.cpp",
-                "${workspaceFolder}\\src\\chess\\engine\\search_thread.cpp",
-
-                "${workspaceFolder}\\src\\chess\\engine\\move_ordering.cpp",
-                "${workspaceFolder}\\src\\chess\\engine\\objects\\search_stack.cpp",
-                "${workspaceFolder}\\src\\chess\\engine\\objects\\search_heuristics.cpp",
-
-                "${workspaceFolder}\\src\\chess\\engine\\opening_book\\opening_book.cpp",
-
-                "/link",
-                "/LIBPATH:${workspaceFolder}\\lib",
-                "opengl32.lib",
-                "gdi32.lib",
-                "winmm.lib",
-                "user32.lib",
-                "shell32.lib"
+                "${workspaceFolder}/src/chess/engine/opening_book/opening_book.cpp"
             ],
             "options": {
                 "cwd": "${workspaceFolder}"
             },
             "problemMatcher": [
-                "$msCompile"
+                "$gcc"
             ],
             "group": {
                 "kind": "build",
-                "isDefault": true
+                "isDefault": false
+            }
+        },
+        {
+            "type": "process",
+            "label": "Build Vertex (Windows)",
+            "command": "C:\\msys64\\ucrt64\\bin\\g++.exe",
+            "args": [
+                "-std=c++17",
+                "-O3",
+                "-DNDEBUG",
+                "-pthread",
+                "-static",
+                "-static-libgcc",
+                "-static-libstdc++",
+
+                "-I${workspaceFolder}/include",
+
+                "-o",
+                "${workspaceFolder}/bin/vertex-beta.exe",
+
+                "${workspaceFolder}/src/main.cpp",
+                "${workspaceFolder}/src/chess/board.cpp",
+                "${workspaceFolder}/src/chess/position.cpp",
+                "${workspaceFolder}/src/uci/uci.cpp",
+                "${workspaceFolder}/src/chess/move_generation/attack_tables.cpp",
+                "${workspaceFolder}/src/chess/move_generation/attacks.cpp",
+                "${workspaceFolder}/src/chess/move_generation/movegen.cpp",
+                "${workspaceFolder}/src/chess/engine/evaluation/evaluation.cpp",
+                "${workspaceFolder}/src/chess/engine/search.cpp",
+                "${workspaceFolder}/src/chess/engine/search_thread.cpp",
+                "${workspaceFolder}/src/chess/engine/move_ordering.cpp",
+                "${workspaceFolder}/src/chess/engine/objects/search_stack.cpp",
+                "${workspaceFolder}/src/chess/engine/objects/search_heuristics.cpp",
+                "${workspaceFolder}/src/chess/engine/opening_book/opening_book.cpp"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}",
+                "env": {
+                    "PATH": "C:\\msys64\\ucrt64\\bin;C:\\msys64\\usr\\bin;${env:PATH}"
+                }
             },
-            "detail": ""
+            "problemMatcher": "$gcc",
+            "group": {
+                "kind": "build",
+                "isDefault": false
+            }
         }
     ],
     "version": "2.0.0"

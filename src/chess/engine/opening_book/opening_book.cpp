@@ -3,14 +3,33 @@
 #include "opening_book.h"
 
 #include <random>
-#include <windows.h>
 #include <filesystem>
+#include <string>
+
+#ifdef _WIN32
+    #include <windows.h>
+#elif defined(__linux__)
+    #include <unistd.h>
+    #include <limits.h>
+#endif
 
 std::filesystem::path getExecutableDirectory()
 {
-    char buffer[MAX_PATH];
-    GetModuleFileNameA(nullptr, buffer, MAX_PATH);
-    return std::filesystem::path(buffer).parent_path();
+    #ifdef _WIN32
+        char buffer[MAX_PATH];
+        GetModuleFileNameA(nullptr, buffer, MAX_PATH);
+        return std::filesystem::path(buffer).parent_path();
+    #elif defined(__linux__)
+        char buffer[PATH_MAX];
+        ssize_t len = readlink("/proc/self/exe", buffer, sizeof(buffer) - 1);
+        if (len == -1)
+            return std::filesystem::current_path();
+        buffer[len] = '\0';
+        return std::filesystem::path(buffer).parent_path();
+    #else
+        return std::filesystem::current_path();
+
+    #endif
 }
 
 bool OpeningBook::open(const std::string& filename)

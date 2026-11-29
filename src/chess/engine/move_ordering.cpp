@@ -1,4 +1,5 @@
 #include "move_ordering.h"
+#include "../../intrinsics.h"
 
 int MoveOrdering::scoreTactical(Move move, const Position& position)
 {
@@ -102,7 +103,7 @@ int MoveOrdering::see(Move move, const Position& position)
             if (candidates)
             {
                 unsigned long square;
-                _BitScanForward64(&square, candidates);
+                bitscanForward64(&square, candidates);
 
                 attackerSquare = static_cast<Square>(square);
                 attackerType = pieceType;

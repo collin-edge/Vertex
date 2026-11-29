@@ -43,7 +43,7 @@ void calculatePins(MoveGenInfo& info, const Position& position)
     while (firstBlockers)
     {
         unsigned long target;
-        _BitScanForward64(&target, firstBlockers);
+        bitscanForward64(&target, firstBlockers);
 
         // every bit is the square a blocker is on
 
@@ -80,9 +80,9 @@ void calculatePins(MoveGenInfo& info, const Position& position)
                 unsigned long newTarget;
 
                 if (direction > 0)
-                    _BitScanForward64(&newTarget, nextBlocker);
+                    bitscanForward64(&newTarget, nextBlocker);
                 else
-                    _BitScanReverse64(&newTarget, nextBlocker);
+                    bitscanReverse64(&newTarget, nextBlocker);
 
                 Piece piece = position.getPiece(newTarget);
                 PieceType pieceType = Pieces::getType(piece);
@@ -120,7 +120,7 @@ void calculateKingAttackers(MoveGenInfo& info, const Position& position)
     while (kingMoves)
     {
         unsigned long target;
-        _BitScanForward64(&target, kingMoves);
+        bitscanForward64(&target, kingMoves);
 
         Square square = static_cast<Square>(target);
         Bitboard targetBit = 1ULL << square;
@@ -149,20 +149,20 @@ MoveGenInfo MoveGenerator::calculateInfo(const Position& position)
         info.pinMasks[i] = ~0ULL;
 
     unsigned long target;
-    _BitScanForward64(&target, position.getBitboard(sideToMove, PieceType::KING));
+    bitscanForward64(&target, position.getBitboard(sideToMove, PieceType::KING));
 
     info.kingSquare = static_cast<int>(target);
 
     // ok now start this
 
     info.checkers = Attacks::getAttackers(position, info.kingSquare, enemy, position.getOccupied());
-    int checkersAmount = __popcnt64(info.checkers);
+    int checkersAmount = popcount64(info.checkers);
 
     if (checkersAmount >= 2) info.evasionMask = 0;
     else if (checkersAmount == 1)
     {
         unsigned long target;
-        _BitScanForward64(&target, info.checkers);
+        bitscanForward64(&target, info.checkers);
         int checkerSquare = static_cast<int>(target);
 
         info.evasionMask = 1ULL << checkerSquare;
@@ -190,7 +190,7 @@ void addToList(MoveList& moves, uint64_t possible, Square square)
     while (possible)
     {
         unsigned long target;
-        _BitScanForward64(&target, possible);
+        bitscanForward64(&target, possible);
 
         moves.append(MovePacker::encodeMove(square, target));
         
@@ -322,7 +322,7 @@ void MoveGenerator::pawn(MoveList& moves, const Position& position, const MoveGe
     while (normalPawns)
     {
         unsigned long target;
-        _BitScanForward64(&target, normalPawns);
+        bitscanForward64(&target, normalPawns);
 
         Square square = static_cast<Square>(target);
 
@@ -396,7 +396,7 @@ void MoveGenerator::pawn(MoveList& moves, const Position& position, const MoveGe
     while (promotionPawns)
     {
         unsigned long target;
-        _BitScanForward64(&target, promotionPawns);
+        bitscanForward64(&target, promotionPawns);
 
         Square square = static_cast<Square>(target);
 
@@ -418,7 +418,7 @@ void MoveGenerator::pawn(MoveList& moves, const Position& position, const MoveGe
         while (possible)
         {
             unsigned long destination;
-            _BitScanForward64(&destination, possible);
+            bitscanForward64(&destination, possible);
 
             for (auto promotion : promotions)
             {
@@ -443,7 +443,7 @@ void MoveGenerator::knight(MoveList& moves, const Position& position, const Move
     while (knights)
     {
         unsigned long target;
-        _BitScanForward64(&target, knights);
+        bitscanForward64(&target, knights);
 
         Square square = static_cast<Square>(target);
 
@@ -476,7 +476,7 @@ void MoveGenerator::bishop(MoveList& moves, const Position& position, const Move
     while (bishops)
     {
         unsigned long target;
-        _BitScanForward64(&target, bishops);
+        bitscanForward64(&target, bishops);
 
         Square square = static_cast<Square>(target);
 
@@ -509,7 +509,7 @@ void MoveGenerator::rook(MoveList& moves, const Position& position, const MoveGe
     while (rooks)
     {
         unsigned long target;
-        _BitScanForward64(&target, rooks);
+        bitscanForward64(&target, rooks);
 
         Square square = static_cast<Square>(target);
 
@@ -542,7 +542,7 @@ void MoveGenerator::queen(MoveList& moves, const Position& position, const MoveG
     while (queens)
     {
         unsigned long target;
-        _BitScanForward64(&target, queens);
+        bitscanForward64(&target, queens);
 
         Square square = static_cast<Square>(target);
 

@@ -4,7 +4,7 @@
 #include "../../move_generation/movegen.h"
 #include <algorithm>
 #include <array>
-#include <intrin.h>
+#include "../../../intrinsics.h"
 
 constexpr Bitboard FILE_MASKS[8] = {
     0x0101010101010101ULL, 0x0202020202020202ULL,
@@ -75,13 +75,13 @@ int pawnStructure(const Position& position)
 
         for (int file = 0; file < 8; ++file)
         {
-            int count = __popcnt64(pawns & FILE_MASKS[file]);
+            int count = popcount64(pawns & FILE_MASKS[file]);
             if (count > 1)
                 score -= sign * Weights::DOUBLED_PAWN_PENALTY * (count - 1);
 
-            if (__popcnt64(pawns & ADJACENT_FILES[file]) == 0)
+            if (popcount64(pawns & ADJACENT_FILES[file]) == 0)
             {
-                int isolatedCount = __popcnt64(pawns & FILE_MASKS[file]);
+                int isolatedCount = popcount64(pawns & FILE_MASKS[file]);
                 score -= sign * Weights::ISOLATED_PAWN_PENALTY * isolatedCount;
             }
         }
@@ -91,7 +91,7 @@ int pawnStructure(const Position& position)
         while (ownPawns)
         {
             unsigned long square;
-            _BitScanForward64(&square, ownPawns);
+            bitscanForward64(&square, ownPawns);
 
             if (isPassedPawn(static_cast<Square>(square), color, enemyPawns))
             {
@@ -112,8 +112,8 @@ int bishopPair(const Position& position, int eg)
     int score = 0;
     int bishopPair = (Weights::BISHOP_PAIR_MG * (256 - eg) + Weights::BISHOP_PAIR_EG * eg) / 256;
 
-    if (__popcnt64(position.getBitboard(Color::WHITE, PieceType::BISHOP)) >= 2) score += bishopPair;
-    if (__popcnt64(position.getBitboard(Color::BLACK, PieceType::BISHOP)) >= 2) score -= bishopPair;
+    if (popcount64(position.getBitboard(Color::WHITE, PieceType::BISHOP)) >= 2) score += bishopPair;
+    if (popcount64(position.getBitboard(Color::BLACK, PieceType::BISHOP)) >= 2) score -= bishopPair;
 
     return score;
 }
@@ -132,8 +132,8 @@ int pieceMobility(const Position& position)
         while (knights)
         {
             unsigned long square;
-            _BitScanForward64(&square, knights);
-            int mobility = __popcnt64(Attacks::getKnightAttacks(static_cast<Square>(square)) & ~friendly);
+            bitscanForward64(&square, knights);
+            int mobility = popcount64(Attacks::getKnightAttacks(static_cast<Square>(square)) & ~friendly);
             score += sign * mobility * Weights::KNIGHT_MOBILITY;
             knights &= knights - 1;
         }
@@ -142,8 +142,8 @@ int pieceMobility(const Position& position)
         while (bishops)
         {
             unsigned long square;
-            _BitScanForward64(&square, bishops);
-            int mobility = __popcnt64(Attacks::getBishopAttacks(static_cast<Square>(square), occupied) & ~friendly);
+            bitscanForward64(&square, bishops);
+            int mobility = popcount64(Attacks::getBishopAttacks(static_cast<Square>(square), occupied) & ~friendly);
             score += sign * mobility * Weights::BISHOP_MOBILITY;
             bishops &= bishops - 1;
         }
@@ -152,8 +152,8 @@ int pieceMobility(const Position& position)
         while (rooks)
         {
             unsigned long square;
-            _BitScanForward64(&square, rooks);
-            int mobility = __popcnt64(Attacks::getRookAttacks(static_cast<Square>(square), occupied) & ~friendly);
+            bitscanForward64(&square, rooks);
+            int mobility = popcount64(Attacks::getRookAttacks(static_cast<Square>(square), occupied) & ~friendly);
             score += sign * mobility * Weights::ROOK_MOBILITY;
             rooks &= rooks - 1;
         }
@@ -162,8 +162,8 @@ int pieceMobility(const Position& position)
         while (queens)
         {
             unsigned long square;
-            _BitScanForward64(&square, queens);
-            int mobility = __popcnt64((Attacks::getBishopAttacks(static_cast<Square>(square), occupied) | Attacks::getRookAttacks(static_cast<Square>(square), occupied)) & ~friendly);
+            bitscanForward64(&square, queens);
+            int mobility = popcount64((Attacks::getBishopAttacks(static_cast<Square>(square), occupied) | Attacks::getRookAttacks(static_cast<Square>(square), occupied)) & ~friendly);
             score += sign * mobility * Weights::QUEEN_MOBILITY;
             queens &= queens - 1;
         }
@@ -193,7 +193,7 @@ int kingSafety(const Position& position, int eg, const MoveGenInfo* info)
         else
         {
             unsigned long square;
-            _BitScanForward64(&square, king);
+            bitscanForward64(&square, king);
             kingSquare = static_cast<Square>(square);
         }
 
@@ -222,12 +222,12 @@ int kingSafety(const Position& position, int eg, const MoveGenInfo* info)
         while (kingZone)
         {
             unsigned long square;
-            _BitScanForward64(&square, kingZone);
+            bitscanForward64(&square, kingZone);
             attackerPieces |= Attacks::getAttackers(position, static_cast<Square>(square), enemy, position.getOccupied());
             kingZone &= kingZone - 1;
         }
 
-        int attackers = __popcnt64(attackerPieces);
+        int attackers = popcount64(attackerPieces);
         if (attackers > 0)
             score -= sign * attackers * Weights::KING_ATTACKER_WEIGHT;
     }
@@ -250,7 +250,7 @@ int material(const Position& position)
         int sign = sideSign(color);
         for (int i = 0; i < 5; ++i)
         {
-            score += sign * __popcnt64(position.getBitboard(color, PIECE_TYPES[i])) * PIECE_VALUES[i];
+            score += sign * popcount64(position.getBitboard(color, PIECE_TYPES[i])) * PIECE_VALUES[i];
         }
     }
 
@@ -267,7 +267,7 @@ int pst(const Position& position, int eg)
         while (occupied)
         {
             unsigned long target;
-            _BitScanForward64(&target, occupied);
+            bitscanForward64(&target, occupied);
 
             Piece p = position.getPiece(static_cast<Square>(target));
             PieceType type = Pieces::getType(p);
