@@ -9,6 +9,7 @@
 #include "objects/transposition_tables.h"
 #include "objects/search_heuristics.h"
 #include "objects/search_stack.h"
+#include "objects/time_manager.h"
 #include "search_types.h"
 
 class SearchThread
@@ -26,6 +27,7 @@ private:
     TranspositionTable& transposition;
     QuiescenceTranspositionTable& qtt;
     std::atomic<bool>& stopSearch;
+    std::atomic<uint64_t>& totalNodes;
 
     Position position;
     SearchLimits limits;
@@ -35,17 +37,22 @@ private:
 
     uint64_t nodes = 0;
     SearchResult result;
+    TimeManager timeManager;
+    TimeBudget timeBudget;
+    Clock::time_point searchStart;
 
     uint8_t ID = 0;
 
     void workerLoop();
     void searchLoop();
+    bool shouldStop();
+    bool enterNode();
 
     int search(Position& position, int depth, int alpha, int beta, int ply = 0);
     int quiescence(Position& position, int alpha, int beta, int ply, int qply = 0);
 
 public:
-    SearchThread(TranspositionTable& tt, QuiescenceTranspositionTable& qtt, std::atomic<bool>& stopSearch, uint8_t ID);
+    SearchThread(TranspositionTable& tt, QuiescenceTranspositionTable& qtt, std::atomic<bool>& stopSearch, std::atomic<uint64_t>& totalNodes, uint8_t ID);
     ~SearchThread();
 
     void start(Position position, const SearchLimits& limits);

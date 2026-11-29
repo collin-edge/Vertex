@@ -39,6 +39,7 @@ void Search::resizeWorkers(int count)
                 transposition,
                 quiescence_tt,
                 stopSearch,
+                totalNodes,
                 static_cast<uint8_t>(i)
             )
         );
@@ -63,11 +64,12 @@ void Search::applySettings(SearchSettings s)
 SearchResult Search::findBestMove(const Position& position, const SearchLimits& limits)
 {
     stopSearch.store(false, std::memory_order_relaxed);
+    totalNodes.store(0, std::memory_order_relaxed);
 
     Move bookMove = NO_MOVE;
     MoveGenInfo info = MoveGenerator::calculateInfo(position);
 
-    if (openingBook.probe(position.getZobristKey(), bookMove))
+    if (limits.searchMoves.empty() && !limits.infinite && openingBook.probe(position.getZobristKey(), bookMove))
     {
         if (MoveGenerator::isLegal(position, info, bookMove))
         {

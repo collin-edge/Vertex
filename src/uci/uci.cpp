@@ -80,6 +80,9 @@ int getMaxThreads()
     if (hardwareThreads == 0)
         return 1;
 
+    if (hardwareThreads >= 2)
+        return hardwareThreads;
+
     return std::max(1, static_cast<int>(hardwareThreads) - 2);
 }
 
@@ -115,10 +118,6 @@ bool UCI::receiveCommand(const std::string& line)
     {
         return parseSetOptionCommand(token);
     }
-    else if (command == "debug")
-    {
-        // TODO: add later
-    }
     else if (command == "isready")
     {
         if (searchThread.joinable())
@@ -145,7 +144,7 @@ bool UCI::receiveCommand(const std::string& line)
         if (!success)
             std::cerr << "ERROR: Failed to parse position command!\n";
 
-        return true; // Don't terminate the engine.
+        return true;
     }
     else if (command == "quit")
     {
@@ -293,30 +292,50 @@ bool UCI::parseGoCommand(std::istringstream& token)
     }
 
     SearchLimits limits;
+    std::vector<std::string> arguments;
+    std::string argument;
+    while (token >> argument)
+        arguments.push_back(argument);
 
-    std::string keyword;
-
-    while (token >> keyword)
+    auto isLimitKeyword = [](const std::string& value)
     {
-        if (keyword == "wtime") token >> limits.wtime;
-        else if (keyword == "btime") token >> limits.btime;
-        else if (keyword == "winc") token >> limits.winc;
-        else if (keyword == "binc") token >> limits.binc;
-        else if (keyword == "movestogo") token >> limits.movesToGo;
-        else if (keyword == "depth") token >> limits.depth;
-        else if (keyword == "nodes") token >> limits.nodes;
-        else if (keyword == "mate") token >> limits.mate;
-        else if (keyword == "movetime") token >> limits.moveTime;
+        return value == "wtime" || value == "btime" || value == "winc" || value == "binc"
+            || value == "movestogo" || value == "depth" || value == "nodes" || value == "mate"
+            || value == "movetime" || value == "infinite" || value == "ponder"
+            || value == "searchmoves";
+    };
+
+    for (size_t i = 0; i < arguments.size(); ++i)
+    {
+        const std::string& keyword = arguments[i];
+        auto readValue = [&arguments, &i](auto& value)
+        {
+            if (i + 1 >= arguments.size())
+                return false;
+
+            std::istringstream valueStream(arguments[++i]);
+            return (valueStream >> value) && valueStream.peek() == std::char_traits<char>::eof();
+        };
+
+        if (keyword == "wtime") { if (!readValue(limits.wtime)) return false; }
+        else if (keyword == "btime") { if (!readValue(limits.btime)) return false; }
+        else if (keyword == "winc") { if (!readValue(limits.winc)) return false; }
+        else if (keyword == "binc") { if (!readValue(limits.binc)) return false; }
+        else if (keyword == "movestogo") { if (!readValue(limits.movesToGo)) return false; }
+        else if (keyword == "depth") { if (!readValue(limits.depth)) return false; }
+        else if (keyword == "nodes") { if (!readValue(limits.nodes)) return false; }
+        else if (keyword == "mate") { if (!readValue(limits.mate)) return false; }
+        else if (keyword == "movetime") { if (!readValue(limits.moveTime)) return false; }
         else if (keyword == "infinite") limits.infinite = true;
         else if (keyword == "ponder") limits.ponder = true;
         else if (keyword == "searchmoves")
         {
-            std::string move;
+            const size_t firstMove = i + 1;
+            while (i + 1 < arguments.size() && !isLimitKeyword(arguments[i + 1]))
+                limits.searchMoves.push_back(uciToMove(arguments[++i]));
 
-            while (token >> move)
-            {
-                limits.searchMoves.push_back(uciToMove(move));
-            }
+            if (i + 1 == firstMove)
+                return false;
         }
     }
 
@@ -327,7 +346,7 @@ bool UCI::parseGoCommand(std::istringstream& token)
         SearchResult result = search.findBestMove(searchPosition, limits);
         Move bestMove = result.bestMove;
 
-        std::cout << "bestmove " << moveToUCI(bestMove) << std::endl;
+        std::cout << "bestmove " << (bestMove == NO_MOVE ? "0000" : moveToUCI(bestMove)) << std::endl;
     });
 
     return true;

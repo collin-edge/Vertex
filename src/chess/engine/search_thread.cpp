@@ -46,10 +46,21 @@ namespace
 
         return std::clamp(reduction, 1, depth - 1);
     }
+
+    bool sameMove(Move a, Move b)
+    {
+        auto aFlag = MovePacker::getFlag(a);
+        auto bFlag = MovePacker::getFlag(b);
+
+        return MovePacker::getStart(a) == MovePacker::getStart(b)
+            && MovePacker::getEnd(a) == MovePacker::getEnd(b)
+            && MovePacker::isPromotion(aFlag) == MovePacker::isPromotion(bFlag)
+            && (!MovePacker::isPromotion(aFlag) || MovePacker::promotedPiece(aFlag) == MovePacker::promotedPiece(bFlag));
+    }
 }
 
-SearchThread::SearchThread(TranspositionTable& tt, QuiescenceTranspositionTable& qtt, std::atomic<bool>& stopSearch, uint8_t ID)
-: transposition(tt), qtt(qtt), stopSearch(stopSearch), ID(ID)
+SearchThread::SearchThread(TranspositionTable& tt, QuiescenceTranspositionTable& qtt, std::atomic<bool>& stopSearch, std::atomic<uint64_t>& totalNodes, uint8_t ID)
+: transposition(tt), qtt(qtt), stopSearch(stopSearch), totalNodes(totalNodes), ID(ID)
 {
     thread = std::thread(&SearchThread::workerLoop, this);
 }
@@ -106,6 +117,23 @@ void SearchThread::start(Position position, const SearchLimits& limits)
 
     nodes = 0;
     result = SearchResult{};
+    searchStart = Clock::now();
+
+    timeBudget = {};
+    if (!limits.infinite && !limits.ponder)
+    {
+        if (limits.moveTime >= 0)
+        {
+            int64_t moveTime = limits.moveTime;
+            timeBudget = {static_cast<int>(moveTime * 9 / 10), static_cast<int>(moveTime)};
+        }
+        else
+        {
+            int remainingTime = this->position.getSideToMove() == Color::WHITE ? limits.wtime : limits.btime;
+            int increment = this->position.getSideToMove() == Color::WHITE ? limits.winc : limits.binc;
+            timeBudget = timeManager.makeBudget(remainingTime, limits.movesToGo, increment);
+        }
+    }
 
     searching = true;
     taskPending = true;
@@ -146,11 +174,80 @@ SearchResult SearchThread::getResult() const
     return result;
 }
 
+bool SearchThread::shouldStop()
+{
+    if (stopSearch.load(std::memory_order_relaxed))
+        return true;
+
+    if (limits.nodes > 0 && totalNodes.load(std::memory_order_relaxed) >= limits.nodes)
+    {
+        stopSearch.store(true, std::memory_order_relaxed);
+        return true;
+    }
+
+    if ((nodes & 255) == 0 && timeBudget.hardLimit >= 0)
+    {
+        auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - searchStart).count();
+
+        if (elapsed >= timeBudget.hardLimit)
+        {
+            stopSearch.store(true, std::memory_order_relaxed);
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool SearchThread::enterNode()
+{
+    if (shouldStop())
+        return false;
+
+    if (limits.nodes == 0)
+    {
+        ++nodes;
+        totalNodes.fetch_add(1, std::memory_order_relaxed);
+        return true;
+    }
+
+    uint64_t searchedNodes = totalNodes.load(std::memory_order_relaxed);
+    while (searchedNodes < limits.nodes)
+    {
+        if (totalNodes.compare_exchange_weak(searchedNodes, searchedNodes + 1, std::memory_order_relaxed))
+        {
+            ++nodes;
+            if (searchedNodes + 1 == limits.nodes)
+                stopSearch.store(true, std::memory_order_relaxed);
+            return true;
+        }
+    }
+
+    stopSearch.store(true, std::memory_order_relaxed);
+    return false;
+}
+
 void SearchThread::searchLoop()
 {
     heuristics.clearKillers();
 
     MoveGenInfo info = MoveGenerator::calculateInfo(position);
+    MoveList legalMoves;
+    MoveGenerator::generateLegalMoves(position, info, legalMoves, MoveGenType::ALL);
+
+    Move bestMove = NO_MOVE;
+    for (Move move : legalMoves)
+    {
+        if (limits.searchMoves.empty() || std::any_of(limits.searchMoves.begin(), limits.searchMoves.end(), 
+            [move](Move requested) 
+            { 
+                return sameMove(move, requested); 
+            }))
+        {
+            bestMove = move;
+            break;
+        }
+    }
 
     uint64_t key = position.getZobristKey();
     TTEntry ttEntry;
@@ -160,18 +257,20 @@ void SearchThread::searchLoop()
     if (transposition.probe(key, ttEntry))
         ttMove = ttEntry.bestMove;
 
-    Move bestMove = NO_MOVE;
+    result.bestMove = bestMove;
+    if (bestMove == NO_MOVE)
+        return;
 
-    int maxDepth = limits.depth > 0 ? limits.depth : 64;
+    int maxDepth = limits.depth > 0 ? std::min(limits.depth, 64) : ((limits.infinite || limits.ponder) ? 255 : 64);
+    if (limits.mate > 0)
+        maxDepth = std::min(maxDepth, std::min(limits.mate, 32) * 2);
 
     int previousScore = 0;
     int aspirationWindow = 25;
 
     for (int depth = 1; depth <= maxDepth; ++depth)
     {
-        auto iterationStart = std::chrono::steady_clock::now();
-
-        if (stopSearch.load(std::memory_order_relaxed))
+        if (shouldStop())
             break;
 
         int alpha = -INF;
@@ -204,6 +303,11 @@ void SearchThread::searchLoop()
                 if (m == NO_MOVE)
                     break;
 
+                if (!limits.searchMoves.empty()
+                    && std::none_of(limits.searchMoves.begin(), limits.searchMoves.end(),
+                        [m](Move requested) { return sameMove(m, requested); }))
+                    continue;
+
                 UndoInfo undo = position.makeMove(m);
 
                 int score;
@@ -226,7 +330,7 @@ void SearchThread::searchLoop()
 
                 position.undoMove(undo);
 
-                if (stopSearch.load(std::memory_order_relaxed))
+                if (shouldStop())
                     break;
 
                 if (score > bestScore)
@@ -239,7 +343,7 @@ void SearchThread::searchLoop()
                     currentAlpha = score;
             }
 
-            if (stopSearch.load(std::memory_order_relaxed))
+            if (shouldStop())
                 break;
 
             if (bestScore <= alpha)
@@ -259,7 +363,7 @@ void SearchThread::searchLoop()
             break;
         }
 
-        if (stopSearch.load(std::memory_order_relaxed))
+        if (shouldStop())
             break;
 
         bestMove = iterationBestMove;
@@ -271,32 +375,40 @@ void SearchThread::searchLoop()
         result.bestMove = bestMove;
         result.score = bestScore;
         result.depth = depth;
-        result.nodes = nodes;
+        result.nodes = totalNodes.load(std::memory_order_relaxed);
 
-        auto iterationEnd = std::chrono::steady_clock::now();
-
-        auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(iterationEnd - iterationStart).count();
+        auto iterationEnd = Clock::now();
+        auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(iterationEnd - searchStart).count();
 
         if (ID == 0)
         {
             std::cout
                 << "info depth " << depth
                 << " score cp " << bestScore
-                << " nodes " << nodes
+                << " nodes " << totalNodes.load(std::memory_order_relaxed)
                 << " time " << elapsed
                 << std::endl;
         }
+
+        if (limits.mate > 0 && bestScore > 0
+            && MATE_SCORE - bestScore <= std::min(limits.mate, 32) * 2 - 1)
+            break;
+
+        if (ID == 0 && !limits.infinite && !limits.ponder && timeBudget.softLimit >= 0
+            && elapsed >= timeBudget.softLimit)
+        {
+            stopSearch.store(true, std::memory_order_relaxed);
+            break;
+        }
     }
 
-    result.nodes = nodes;
+    result.nodes = totalNodes.load(std::memory_order_relaxed);
 }
 
 int SearchThread::search(Position& position, int depth, int alpha, int beta, int ply)
 {
-    if (stopSearch.load(std::memory_order_relaxed))
+    if (!enterNode())
         return 0;
-
-    ++nodes;
 
     int originalAlpha = alpha;
     uint64_t key = position.getZobristKey();
@@ -489,10 +601,8 @@ int SearchThread::search(Position& position, int depth, int alpha, int beta, int
 
 int SearchThread::quiescence(Position& position, int alpha, int beta, int ply, int qply)
 {
-    if (stopSearch.load(std::memory_order_relaxed))
+    if (!enterNode())
         return 0;
-
-    ++nodes;
 
     if (ply >= SearchConfig::MAX_PLY - 1)
         return Evaluation::evaluate(position);

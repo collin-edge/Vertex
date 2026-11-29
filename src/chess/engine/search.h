@@ -14,6 +14,7 @@ class Search
 {
 private:
     std::atomic<bool> stopSearch = false;
+    std::atomic<uint64_t> totalNodes = 0;
 
     SearchSettings settings;
 
@@ -35,6 +36,4 @@ public:
     SearchResult findBestMove(const Position& position, const SearchLimits& limits);
 
     void stop();
-
-    bool DEBUG = true;
 };

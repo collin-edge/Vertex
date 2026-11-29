@@ -67,18 +67,25 @@
                 "${workspaceFolder}/bin/vertex-beta.exe",
 
                 "${workspaceFolder}/src/main.cpp",
+
                 "${workspaceFolder}/src/chess/board.cpp",
                 "${workspaceFolder}/src/chess/position.cpp",
+
                 "${workspaceFolder}/src/uci/uci.cpp",
+
                 "${workspaceFolder}/src/chess/move_generation/attack_tables.cpp",
                 "${workspaceFolder}/src/chess/move_generation/attacks.cpp",
                 "${workspaceFolder}/src/chess/move_generation/movegen.cpp",
+
                 "${workspaceFolder}/src/chess/engine/evaluation/evaluation.cpp",
+
                 "${workspaceFolder}/src/chess/engine/search.cpp",
                 "${workspaceFolder}/src/chess/engine/search_thread.cpp",
+
                 "${workspaceFolder}/src/chess/engine/move_ordering.cpp",
                 "${workspaceFolder}/src/chess/engine/objects/search_stack.cpp",
                 "${workspaceFolder}/src/chess/engine/objects/search_heuristics.cpp",
+
                 "${workspaceFolder}/src/chess/engine/opening_book/opening_book.cpp"
             ],
             "options": {
