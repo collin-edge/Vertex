@@ -1,5 +1,6 @@
 #include <chrono>
 #include <iostream>
+#include <thread>
 
 #include "search.h"
 #include "../move_generation/movegen.h"
@@ -23,10 +24,11 @@ Search::~Search()
 
 void Search::resizeWorkers(int count)
 {
-    // WILL CHANGE LATER WHENEVER MULTITHREADING IS SUPPORTED
-    // *technically*, you could increase this and have multiple threads. BUT the Transposition Tables aren't multithread safe
-    // and i have no clue what would happen
-    count = 1;
+    count = std::max(1, count);
+
+    const unsigned int hardwareThreads = std::thread::hardware_concurrency();
+
+    if (hardwareThreads > 0) count = std::min(count, static_cast<int>(hardwareThreads) - 2);
 
     workers.clear();
 
@@ -36,7 +38,8 @@ void Search::resizeWorkers(int count)
             std::make_unique<SearchThread>(
                 transposition,
                 quiescence_tt,
-                stopSearch
+                stopSearch,
+                static_cast<uint8_t>(i)
             )
         );
     }

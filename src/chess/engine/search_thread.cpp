@@ -48,8 +48,8 @@ namespace
     }
 }
 
-SearchThread::SearchThread(TranspositionTable& tt, QuiescenceTranspositionTable& qtt, std::atomic<bool>& stopSearch)
-: transposition(tt), qtt(qtt), stopSearch(stopSearch)
+SearchThread::SearchThread(TranspositionTable& tt, QuiescenceTranspositionTable& qtt, std::atomic<bool>& stopSearch, uint8_t ID)
+: transposition(tt), qtt(qtt), stopSearch(stopSearch), ID(ID)
 {
     thread = std::thread(&SearchThread::workerLoop, this);
 }
@@ -277,12 +277,15 @@ void SearchThread::searchLoop()
 
         auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(iterationEnd - iterationStart).count();
 
-        std::cout
-            << "info depth " << depth
-            << " score cp " << bestScore
-            << " nodes " << nodes
-            << " time " << elapsed
-            << std::endl;
+        if (ID == 0)
+        {
+            std::cout
+                << "info depth " << depth
+                << " score cp " << bestScore
+                << " nodes " << nodes
+                << " time " << elapsed
+                << std::endl;
+        }
     }
 
     result.nodes = nodes;

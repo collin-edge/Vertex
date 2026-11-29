@@ -5,6 +5,9 @@
 #include <cstdint>
 #include <cassert>
 #include <climits>
+#include <array>
+#include <shared_mutex>
+#include <mutex>
 
 #include "../../types.h"
 
@@ -14,6 +17,9 @@ enum class TTBound : uint8_t
     LOWER_BOUND,
     UPPER_BOUND
 };
+
+constexpr std::size_t CLUSTER_SIZE = 4;
+constexpr std::size_t LOCK_COUNT = 1024;
 
 struct TTEntry
 {
@@ -31,8 +37,6 @@ struct TTEntry
     bool occupied = false;
 };
 
-constexpr std::size_t CLUSTER_SIZE = 4;
-
 struct Cluster
 {
     TTEntry entries[CLUSTER_SIZE];
@@ -43,12 +47,19 @@ struct TranspositionTable
 private:
     std::vector<Cluster> clusters;
 
+    mutable std::array<std::shared_mutex, LOCK_COUNT> locks;
+
     uint8_t generation = 0;
 
     std::size_t index(uint64_t key) const
     {
         assert(!clusters.empty());
         return key % clusters.size();
+    }
+
+    std::size_t lockIndex(std::size_t clusterIndex) const
+    {
+        return clusterIndex % LOCK_COUNT;
     }
 
     uint8_t age(const TTEntry& entry) const
@@ -62,7 +73,7 @@ private:
     }
 
 public:
-    TranspositionTable(std::size_t sizeMB)
+    explicit TranspositionTable(std::size_t sizeMB)
     {
         resize(sizeMB);
     }
@@ -74,13 +85,19 @@ public:
 
     void store(TTEntry entry)
     {
-        Cluster& cluster = clusters[index(entry.key)];
+        const std::size_t idx = index(entry.key);
+
+        std::unique_lock<std::shared_mutex> lock(locks[lockIndex(idx)]);
+
+        Cluster& cluster = clusters[idx];
 
         for (TTEntry& existing : cluster.entries)
         {
             if (existing.occupied && existing.key == entry.key)
             {
-                if (entry.depth >= existing.depth || (entry.bound == TTBound::EXACT && existing.bound != TTBound::EXACT))
+                if (entry.depth >= existing.depth ||
+                    (entry.bound == TTBound::EXACT &&
+                     existing.bound != TTBound::EXACT))
                 {
                     entry.generation = generation;
                     entry.occupied = true;
@@ -130,7 +147,11 @@ public:
 
     bool probe(uint64_t key, TTEntry& entry) const
     {
-        const Cluster& cluster = clusters[index(key)];
+        const std::size_t idx = index(key);
+
+        std::shared_lock<std::shared_mutex> lock(locks[lockIndex(idx)]);
+
+        const Cluster& cluster = clusters[idx];
 
         for (const TTEntry& existing : cluster.entries)
         {
@@ -168,8 +189,6 @@ public:
     }
 };
 
-// quiescence tables
-
 enum class QTTMode : uint8_t
 {
     NORMAL,
@@ -201,12 +220,19 @@ struct QuiescenceTranspositionTable
 private:
     std::vector<QTTCluster> clusters;
 
+    mutable std::array<std::shared_mutex, LOCK_COUNT> locks;
+
     uint8_t generation = 0;
 
     std::size_t index(uint64_t key) const
     {
         assert(!clusters.empty());
         return key % clusters.size();
+    }
+
+    std::size_t lockIndex(std::size_t clusterIndex) const
+    {
+        return clusterIndex % LOCK_COUNT;
     }
 
     uint8_t age(const QTTEntry& entry) const
@@ -232,7 +258,11 @@ public:
 
     void store(QTTEntry entry)
     {
-        QTTCluster& cluster = clusters[index(entry.key)];
+        const std::size_t idx = index(entry.key);
+
+        std::unique_lock<std::shared_mutex> lock(locks[lockIndex(idx)]);
+
+        QTTCluster& cluster = clusters[idx];
 
         for (QTTEntry& existing : cluster.entries)
         {
@@ -288,11 +318,17 @@ public:
 
     bool probe(uint64_t key, QTTMode mode, QTTEntry& entry) const
     {
-        const QTTCluster& cluster = clusters[index(key)];
+        const std::size_t idx = index(key);
+
+        std::shared_lock<std::shared_mutex> lock(locks[lockIndex(idx)]);
+
+        const QTTCluster& cluster = clusters[idx];
 
         for (const QTTEntry& existing : cluster.entries)
         {
-            if (existing.occupied && existing.key == key && existing.mode == mode)
+            if (existing.occupied &&
+                existing.key == key &&
+                existing.mode == mode)
             {
                 entry = existing;
                 return true;

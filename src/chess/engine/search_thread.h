@@ -36,6 +36,8 @@ private:
     uint64_t nodes = 0;
     SearchResult result;
 
+    uint8_t ID = 0;
+
     void workerLoop();
     void searchLoop();
 
@@ -43,12 +45,14 @@ private:
     int quiescence(Position& position, int alpha, int beta, int ply, int qply = 0);
 
 public:
-    SearchThread(TranspositionTable& tt, QuiescenceTranspositionTable& qtt, std::atomic<bool>& stopSearch);
+    SearchThread(TranspositionTable& tt, QuiescenceTranspositionTable& qtt, std::atomic<bool>& stopSearch, uint8_t ID);
     ~SearchThread();
 
     void start(Position position, const SearchLimits& limits);
     void wait();
     void join();
 
+    // can only be called after wait() has returned, otherwise a data race happens
+    // shouldn't ever need to happen, but just incase, always shutdown beforehand
     SearchResult getResult() const;
 };

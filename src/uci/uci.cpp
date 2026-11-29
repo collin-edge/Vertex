@@ -3,6 +3,7 @@
 #include <iostream>
 #include <sstream>
 #include <utility>
+#include <algorithm>
 #include "../chess/moves.h"
 #include "../chess/types.h"
 #include "../chess/move_generation/movegen.h"
@@ -72,6 +73,16 @@ Move uciToMove(const UCIMove& ucimove)
     return MovePacker::encodeMove(start, end, flag);
 }
 
+int getMaxThreads()
+{
+    unsigned int hardwareThreads = std::thread::hardware_concurrency();
+
+    if (hardwareThreads == 0)
+        return 1;
+
+    return std::max(1, static_cast<int>(hardwareThreads) - 2);
+}
+
 UCI::UCI(Position& pos) : position(pos) {}
 
 UCI::~UCI()
@@ -96,7 +107,7 @@ bool UCI::receiveCommand(const std::string& line)
 
         std::cout << "option name Hash type spin default 64 min 1 max 4096\n";
         std::cout << "option name QHash type spin default 8 min 1 max 4096\n";
-        std::cout << "option name Threads type spin default 1 min 1 max 1\n";
+        std::cout << "option name Threads type spin default 4 min 1 max " << getMaxThreads() << "\n";
 
         std::cout << "uciok" << std::endl;
     }
@@ -115,7 +126,7 @@ bool UCI::receiveCommand(const std::string& line)
             search.stop();
             searchThread.join();
         }
-        
+
         search.applySettings(settings);
 
         std::cout << "readyok" << std::endl;
@@ -339,46 +350,49 @@ bool UCI::parseSetOptionCommand(std::istringstream& token)
         name += keyword;
     }
 
-    if (keyword != "value")
+    if (name != "Hash" && name != "QHash" && name != "Threads")
+    {
+        return true;
+    }
+
+    if (keyword != "value" || !(token >> value))
         return false;
 
-    if (!(token >> value))
-        return false;
+    int number;
 
     try
     {
-        int number = std::stoi(value);
+        std::size_t parsed = 0;
+        number = std::stoi(value, &parsed);
 
-        if (name == "Hash")
-        {
-            if (number < 1 || number > 4096)
-                return false;
-
-            settings.hashSize = number;
-        }
-        else if (name == "QHash")
-        {
-            if (number < 1 || number > 4096)
-                return false;
-
-            settings.qHashSize = number;
-        }
-        else if (name == "Threads")
-        {
-            if (number != 1)
-                return false;
-
-            settings.threads = number;
-        }
-        else
-        {
-            std::cerr << "Unknown option: " << name << '\n';
+        if (parsed != value.size())
             return false;
-        }
     }
-    catch (...)
+    catch (const std::exception&)
     {
         return false;
+    }
+
+    if (name == "Hash")
+    {
+        if (number < 1 || number > 4096)
+            return false;
+
+        settings.hashSize = number;
+    }
+    else if (name == "QHash")
+    {
+        if (number < 1 || number > 4096)
+            return false;
+
+        settings.qHashSize = number;
+    }
+    else if (name == "Threads")
+    {
+        if (number < 1 || number > getMaxThreads())
+            return false;
+
+        settings.threads = number;
     }
 
     return true;
