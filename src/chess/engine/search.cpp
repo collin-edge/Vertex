@@ -28,7 +28,12 @@ void Search::resizeWorkers(int count)
 
     const unsigned int hardwareThreads = std::thread::hardware_concurrency();
 
-    if (hardwareThreads > 0) count = std::min(count, static_cast<int>(hardwareThreads) - 2);
+    if (hardwareThreads > 0)
+    {
+        const int availableThreads = std::max(1, static_cast<int>(hardwareThreads) - 2);
+
+        count = std::min(count, availableThreads);
+    }
 
     workers.clear();
 

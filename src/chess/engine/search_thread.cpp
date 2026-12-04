@@ -390,12 +390,10 @@ void SearchThread::searchLoop()
                 << std::endl;
         }
 
-        if (limits.mate > 0 && bestScore > 0
-            && MATE_SCORE - bestScore <= std::min(limits.mate, 32) * 2 - 1)
+        if (limits.mate > 0 && bestScore > 0 && MATE_SCORE - bestScore <= std::min(limits.mate, 32) * 2 - 1)
             break;
 
-        if (ID == 0 && !limits.infinite && !limits.ponder && timeBudget.softLimit >= 0
-            && elapsed >= timeBudget.softLimit)
+        if (ID == 0 && !limits.infinite && !limits.ponder && timeBudget.softLimit >= 0 && elapsed >= timeBudget.softLimit)
         {
             stopSearch.store(true, std::memory_order_relaxed);
             break;
