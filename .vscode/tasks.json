@@ -18,6 +18,8 @@
 
                 "${workspaceFolder}/src/main.cpp",
 
+                "${workspaceFolder}/src/uci/uci.cpp",
+
                 "${workspaceFolder}/src/chess/position.cpp",
                 "${workspaceFolder}/src/chess/bitboards.cpp",
 

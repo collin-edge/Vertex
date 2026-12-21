@@ -1,5 +1,4 @@
 #include "move_constraints.h"
-#include "../../simd.h"
 
 void generatePinMasks(MoveConstraints& constraints, const Position& position)
 {

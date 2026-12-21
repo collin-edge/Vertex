@@ -1,7 +1,5 @@
 #include "attacks.h"
 
-#include "../../simd.h"
-
 Bitboard Attacks::getAttackers(Square sq, PColor color, Bitboard friendlyOccupied, const AttackInfo& enemy)
 {
     Bitboard occupied = friendlyOccupied | (enemy.king | enemy.pawns | enemy.knights | enemy.bishops | enemy.rooks | enemy.queens);

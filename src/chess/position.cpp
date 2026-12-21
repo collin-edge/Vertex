@@ -245,7 +245,7 @@ bool parseInt(std::string_view str, int& result)
     return ec == std::errc{} && ptr == str.data() + str.size();
 }
 
-bool Position::constructPosition(std::string_view fen)
+Status Position::constructPosition(std::string_view fen)
 {
     // let's clear everything first
 
@@ -272,10 +272,26 @@ bool Position::constructPosition(std::string_view fen)
     std::string_view halfmove = next_field(fen);
     std::string_view fullmove = next_field(fen);
 
-    if (pieces.empty() || side.empty() || castling.empty() || ep.empty() || halfmove.empty() || fullmove.empty() || !fen.empty())
-    {
-        return false;
-    }
+    if (pieces.empty())
+        return Status::error("Missing Fields! Required: Pieces");
+
+    if (side.empty())
+        return Status::error("Missing Fields! Required: Side To Move");
+
+    if (castling.empty())
+        return Status::error("Missing Fields! Required: Castling Rights");
+
+    if (ep.empty())
+        return Status::error("Missing Fields! Required: En Passant");
+
+    if (halfmove.empty())
+        return Status::error("Missing Fields! Required: Halfmove Clock");
+
+    if (fullmove.empty())
+        return Status::error("Missing Fields! Required: Fullmove Number");
+
+    if (!fen.empty())
+        return Status::error("Unexpected Trailing Fields!");
 
     int file = 0;
     int rank = 7;
@@ -288,25 +304,29 @@ bool Position::constructPosition(std::string_view fen)
         if (pieces[i] == '/')
         {
             if (file != 8)
-                return false;
+                return Status::error("Invalid piece placement: Rank does not contain exactly 8 squares");
 
             file = 0;
 
-            if (rank == 0) 
-                return false;
+            if (rank == 0)
+                return Status::error("Invalid piece placement: Too many ranks");
 
             --rank;
         }
         else if (std::isdigit(static_cast<unsigned char>(pieces[i])))
         {
             int dig = pieces[i] - '0';
-            if (dig < 1 || dig > 8 || file + dig > 8) return false;
+
+            if (dig < 1 || dig > 8 || file + dig > 8)
+                return Status::error("Invalid piece placement: Invalid empty-square count");
+
             file += dig;
         }
         else
         {
             Piece toadd;
-            switch(pieces[i])
+
+            switch (pieces[i])
             {
                 case 'K': toadd = makePiece(PColor::WHITE, PType::KING); break;
                 case 'P': toadd = makePiece(PColor::WHITE, PType::PAWN); break;
@@ -314,33 +334,48 @@ bool Position::constructPosition(std::string_view fen)
                 case 'B': toadd = makePiece(PColor::WHITE, PType::BISHOP); break;
                 case 'R': toadd = makePiece(PColor::WHITE, PType::ROOK); break;
                 case 'Q': toadd = makePiece(PColor::WHITE, PType::QUEEN); break;
+
                 case 'k': toadd = makePiece(PColor::BLACK, PType::KING); break;
                 case 'p': toadd = makePiece(PColor::BLACK, PType::PAWN); break;
                 case 'n': toadd = makePiece(PColor::BLACK, PType::KNIGHT); break;
                 case 'b': toadd = makePiece(PColor::BLACK, PType::BISHOP); break;
                 case 'r': toadd = makePiece(PColor::BLACK, PType::ROOK); break;
                 case 'q': toadd = makePiece(PColor::BLACK, PType::QUEEN); break;
-                default: return false;
+
+                default:
+                    return Status::error("Invalid piece placement: Unrecognized piece character");
             }
 
             if (toadd == makePiece(PColor::WHITE, PType::KING)) ++whiteKings;
             if (toadd == makePiece(PColor::BLACK, PType::KING)) ++blackKings;
 
+            if (file > 7)
+                return Status::error("Invalid piece placement: Rank exceeds 8 squares");
+
             add(toadd, rank * 8 + file);
-            if (file > 7) return false;
             ++file;
         }
     }
 
     if (rank != 0 || file != 8)
-        return false;
+        return Status::error("Invalid piece placement: Incomplete board description");
 
-    if (whiteKings != 1 || blackKings != 1) return false;
+    if (whiteKings != 1)
+        return Status::error("Invalid piece placement: Position must contain exactly one white king");
 
-    if (side == "w" || side == "b")
-        sideToMove = (side == "w") ? PColor::WHITE : PColor::BLACK;
-    else 
-        return false;
+    if (blackKings != 1)
+        return Status::error("Invalid piece placement: Position must contain exactly one black king");
+
+    // active color
+
+    if (side == "w")
+        sideToMove = PColor::WHITE;
+    else if (side == "b")
+        sideToMove = PColor::BLACK;
+    else
+        return Status::error("Invalid active color: Expected 'w' or 'b'");
+
+    // castling rights
 
     if (castling != "-")
     {
@@ -349,21 +384,22 @@ bool Position::constructPosition(std::string_view fen)
         for (char c : castling)
         {
             int priority = 0;
+
             switch (c)
             {
                 case 'K': priority = 1; break;
                 case 'Q': priority = 2; break;
                 case 'k': priority = 3; break;
                 case 'q': priority = 4; break;
+                default:
+                    return Status::error("Invalid castling rights character");
             }
 
-            if (priority == 0) return false;
-            if (priority <= previousPriority) return false;
+            if (priority <= previousPriority)
+                return Status::error("Invalid castling rights: duplicate or incorrectly ordered rights");
 
             previousPriority = priority;
         }
-
-        // now that it'd a valid castling string
 
         for (char c : castling)
         {
@@ -377,41 +413,47 @@ bool Position::constructPosition(std::string_view fen)
         }
     }
 
+    // en passant
+
     if (ep != "-")
     {
         if (ep.size() != 2)
-            return false;
+            return Status::error("Invalid En Passant square: Expected coordinate notation");
 
         int file = ep[0] - 'a';
         int rank = ep[1] - '1';
 
         if (file < 0 || file >= 8 || (rank != 2 && rank != 5))
-            return false;
+            return Status::error("Invalid En Passant square: Coordinate is out of range");
 
         Square epSquare = static_cast<Square>(rank * 8 + file);
 
         if (getPiece(epSquare) != EMPTY)
-            return false;
+            return Status::error("Invalid En Passant square: Target square is occupied");
 
         Square pawnSquare = static_cast<Square>(epSquare + (rank == 2 ? 8 : -8));
 
         PColor pawnColor = rank == 2 ? PColor::WHITE : PColor::BLACK;
 
         if (getPiece(pawnSquare) != makePiece(pawnColor, PType::PAWN))
-            return false;
+            return Status::error("Invalid En Passant square: Expected pawn is missing");
 
         enPassantSquare = epSquare;
     }
 
+    // halfmove clock
+
     int hm = 0;
 
     if (!parseInt(halfmove, hm))
-        return false;
+        return Status::error("Invalid Halfmove Clock: expected an integer");
 
     if (hm < 0)
-        return false;
+        return Status::error("Invalid Halfmove Clock: Cannot be negative");
 
     halfmoveClock = static_cast<uint16_t>(hm);
+
+    // update zobrist key
 
     if (sideToMove == PColor::BLACK)
         key ^= Zobrist::SIDE_TO_MOVE;
@@ -421,5 +463,5 @@ bool Position::constructPosition(std::string_view fen)
     if (enPassantSquare != NO_SQUARE)
         key ^= Zobrist::EN_PASSANT_FILE[enPassantSquare & 7];
 
-    return true;
+    return Status::success();
 }

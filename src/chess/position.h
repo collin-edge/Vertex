@@ -1,10 +1,11 @@
 #pragma once
 
+#include <string_view>
+#include <iostream>
 #include "bitboards.h"
 #include "zobrist.h"
 #include "moves.h"
-#include <string_view>
-#include <iostream>
+#include "../uci/status.h"
 
 struct UndoInfo
 {
@@ -51,7 +52,7 @@ public:
     UndoInfo makeMove(Move move);
     void undoMove(const UndoInfo& undo);
 
-    bool constructPosition(std::string_view fen);
+    Status constructPosition(std::string_view fen);
 
     // literally a million getter functions
 
