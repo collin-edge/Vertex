@@ -59,10 +59,10 @@ namespace MovePacker
         CASTLE_QUEENSIDE = 0b0100,
 
         // promotions: highest bit reserved so it's easier to tell
-        KNIGHT = PROMOTION_FLAG | static_cast<uint8_t>(PieceType::KNIGHT),
-        BISHOP = PROMOTION_FLAG | static_cast<uint8_t>(PieceType::BISHOP),
-        ROOK = PROMOTION_FLAG | static_cast<uint8_t>(PieceType::ROOK),
-        QUEEN = PROMOTION_FLAG | static_cast<uint8_t>(PieceType::QUEEN)
+        KNIGHT = PROMOTION_FLAG | static_cast<uint8_t>(PType::KNIGHT),
+        BISHOP = PROMOTION_FLAG | static_cast<uint8_t>(PType::BISHOP),
+        ROOK = PROMOTION_FLAG | static_cast<uint8_t>(PType::ROOK),
+        QUEEN = PROMOTION_FLAG | static_cast<uint8_t>(PType::QUEEN)
     };
 
     constexpr Move encodeMove(Square start, Square end, Flag flag = Flag::NONE)
@@ -90,8 +90,8 @@ namespace MovePacker
         return (static_cast<uint8_t>(flag) & PROMOTION_FLAG) != 0;
     }
 
-    constexpr PieceType promotedPiece(Flag flag)
+    constexpr PType promotedPiece(Flag flag)
     {
-        return static_cast<PieceType>(static_cast<uint8_t>(flag) & 0b0111);
+        return static_cast<PType>(static_cast<uint8_t>(flag) & 0b0111);
     }
 }

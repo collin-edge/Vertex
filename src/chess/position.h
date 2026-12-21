@@ -1,133 +1,102 @@
 #pragma once
 
-#include "types.h"
-#include "board.h"
-#include <sstream>
+#include "bitboards.h"
+#include "zobrist.h"
+#include "moves.h"
 #include <string_view>
+#include <iostream>
 
 struct UndoInfo
 {
     Move move;
-    Piece capturedPiece;
+    Piece capturedPiece = EMPTY;
 
     uint8_t castlingRights;
-    Square enPassant;
+    uint8_t enPassantSquare;
 
-    int halfmoveClock;
-    int fullmoveNumber;
+    uint16_t halfmoveClock;
 
-    uint64_t zobristKey;
+    uint64_t key = 0;
 };
 
+// the very core of the engine, where the actual chess lies
 struct Position
 {
 private:
-    Board board;
+    Bitboard pieceBB[14]; // there's two bitboards that go unused here, but it makes it really easy to go pieceBB[makePiece(..)]
+    Piece mailbox[64]; // this is only used for the O(1) lookup for when we need to find a piece on a square.
+    Bitboard occupied[2]; // for black and white - total occupancy can be derived with WHITE | BLACK
 
-    // metadata
-    Color sideToMove = Color::WHITE;
-    uint8_t castlingRights = 0;
-    Square enPassant = NO_SQUARE;
+    Square kingSquare[2];
 
-    int halfmoveClock = 0;
-    int fullmoveNumber = 1;
+    PColor sideToMove;
 
-    uint64_t zobristKey = 0;
+    uint8_t castlingRights = 0; // 4 bits for all 4 castling rights
+    Square enPassantSquare = NO_SQUARE; // The target square that a pawn would move to whenever capturing with En Passant, that's what FEN does
 
-    void add(Piece piece, Square square);
-    void remove(Square square);
+    uint16_t halfmoveClock;
+
+    uint64_t key = 0;
+
+public:
+    void add(Piece piece, Square sq);
+    void remove(Square sq);
     void move(Square start, Square end);
 
     void switchTurn();
     void clearCastlingRights(uint8_t rights);
-
     void setEnPassant(Square square);
     void clearEnPassant();
 
-    void incrementHalfmoves()
-    {
-        ++halfmoveClock;
-    }
+    UndoInfo makeMove(Move move);
+    void undoMove(const UndoInfo& undo);
 
-    void incrementFullmoves()
-    {
-        ++fullmoveNumber;
-    }
-
-    void updateCastlingRights(Square start, Square end, Piece moving, Piece captured = Pieces::EMPTY);
-
-public:
     bool constructPosition(std::string_view fen);
 
-    UndoInfo makeMove(Move m);
-    void undoMove(UndoInfo undo);
+    // literally a million getter functions
 
-    // a whole bunch of getters i'm sorry
-
-    // board
-    Piece getPiece(Square square) const
+    constexpr Bitboard getBB(Piece piece) const
     {
-        return board.get(square);
+        return pieceBB[piece];
     }
 
-    Bitboard getBitboard(Piece piece) const
+    constexpr Piece getPiece(Square sq) const
     {
-        return board.getBitboard(piece);
+        return mailbox[sq];
     }
 
-    Bitboard getBitboard(Color color, PieceType type) const
+    constexpr Bitboard getOccupied(PColor color) const
     {
-        return board.getBitboard(color, type);
+        return occupied[(static_cast<int>(color) / 8)];
     }
 
-    Bitboard getOccupied(Color color) const
+    constexpr Bitboard getOccupied() const
     {
-        return board.getOccupied(color);
+        return occupied[0] | occupied[1];
     }
 
-    Bitboard getOccupied() const
+    constexpr Square getKingSquare(PColor color) const
     {
-        return board.getOccupied();
+        return kingSquare[static_cast<int>(color) / 8];
     }
 
-    Bitboard getEmpty() const
-    {
-        return board.getEmpty();
-    }
-
-    // position metadata
-    Color getSideToMove() const
+    constexpr PColor getSideToMove() const
     {
         return sideToMove;
     }
 
-    uint8_t getCastlingRights() const
-    {
-        return castlingRights;
-    }
-
-    bool canCastle(uint8_t right) const
+    constexpr bool canCastle(uint8_t right) const
     {
         return (castlingRights & right) != 0;
     }
 
-    Square getEnPassant() const
+    constexpr Square getEnPassant() const
     {
-        return enPassant;
+        return enPassantSquare;
     }
 
-    int getHalfmoveClock() const
+    constexpr uint16_t getHalfmoveClock() const
     {
         return halfmoveClock;
-    }
-
-    int getFullmoveNumber() const
-    {
-        return fullmoveNumber;
-    }
-
-    uint64_t getZobristKey() const
-    {
-        return zobristKey;
     }
 };

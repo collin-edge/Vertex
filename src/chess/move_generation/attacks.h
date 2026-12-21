@@ -1,23 +1,32 @@
 #pragma once
 
-#include "../types.h"
+#include "../position.h"
+#include "ray.h"
 
-struct Position;
+struct AttackInfo
+{
+    Bitboard king;
+    Bitboard pawns;
+    Bitboard knights;
+    Bitboard bishops;
+    Bitboard rooks;
+    Bitboard queens;
+};
 
 namespace Attacks
 {
-    extern Bitboard BETWEEN[64][64];
-    extern Bitboard BISHOP_RAYS[64][4];
-    extern Bitboard ROOK_RAYS[64][4];
+    // these three functions' only jobs is to construct every hypothetical square where a piece attacks.
+    Bitboard getPawnAttacks(Bitboard pawns, PColor color);
+    Bitboard getPawnAttacks(Square sq, PColor color);
 
-    void buildTables();
+    Bitboard getKnightAttacks(Bitboard knights);
+    Bitboard getKnightAttacks(Square sq);
 
-    Bitboard getPawnAttacks(Color color, Square square);
-    Bitboard getKnightAttacks(Square square);
-    Bitboard getKingAttacks(Square square);
-    Bitboard getRookAttacks(Square square, Bitboard occupied); // basically left/right up/down attacks
-    Bitboard getBishopAttacks(Square square, Bitboard occupied); // diagonals
+    Bitboard getKingAttacks(Square sq);
 
-    Bitboard getAttackers(const Position& position, Square square, Color attacker, Bitboard occupied);
-    bool isSquareAttacked(const Position& position, Square square, Color attacker, Bitboard occupied);
+    Bitboard getAttackers(Square sq, PColor color, Bitboard friendlyOccupied, const AttackInfo& enemy);
 }
+
+extern Bitboard KING_ATTACKS[64];
+
+void generateKingAttacks();
