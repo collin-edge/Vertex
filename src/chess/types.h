@@ -57,9 +57,3 @@ constexpr PType getType(Piece piece)
 // 13 is the highest value a piece value can have, so 14 can be safely considered an empty piece
 // The highest value piece would be a Black Queen, OR together 00001000 and 00000101, you get 00001101, which is 13
 constexpr Piece EMPTY = 0x0E;
-
-// castling rights
-constexpr uint8_t WHITE_KINGSIDE = 1 << 0;
-constexpr uint8_t WHITE_QUEENSIDE = 1 << 2;
-constexpr uint8_t BLACK_KINGSIDE = 1 << 3;
-constexpr uint8_t BLACK_QUEENSIDE = 1 << 4;

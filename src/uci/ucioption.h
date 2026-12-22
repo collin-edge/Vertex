@@ -37,7 +37,9 @@ struct UCIOption
 
     std::vector<std::string> vars;
 
-    UCIOption(std::string name, OptionType type, OptionValue defaultValue, int min, int max, std::vector<std::string> vars = {})
+    UCIOption(std::string name, OptionType type) : name(name), type(type) {};
+
+    UCIOption(std::string name, OptionType type, OptionValue defaultValue, int min = 0, int max = 0, std::vector<std::string> vars = {})
     : name(name), type(type), defaultValue(defaultValue), currentValue(defaultValue), min(min), max(max), vars(vars) {};
 
     Status updateValue(const OptionValue& value)

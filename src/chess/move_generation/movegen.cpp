@@ -232,34 +232,61 @@ void generateSlidingMoves(MoveList& moves, const Position& position, const MoveC
     generate(queens, true, true);
 }
 
+bool canCastle(Square kingStart, Square kingDestination, Square rookSquare, Square rookDestination, Bitboard friendlyOccupied, const AttackInfo& enemyPieces, Bitboard fullOccupied, PColor sideToMove)
+{
+    Bitboard emptyReq = BETWEEN[kingStart][kingDestination] | square_bb(kingDestination) | BETWEEN[rookSquare][rookDestination] | square_bb(rookDestination);
+    emptyReq &= ~(square_bb(kingStart) | square_bb(rookSquare));
+
+    if (emptyReq & fullOccupied)
+        return false;
+
+    // remove the rook and king from occupancy
+    friendlyOccupied &= ~(square_bb(kingStart) | square_bb(rookSquare));
+
+    Bitboard kingPath = BETWEEN[kingStart][kingDestination] | square_bb(kingDestination);
+    while (kingPath)
+    {
+        Square candidate = popLSB(kingPath);
+        if (Attacks::getAttackers(candidate, sideToMove, friendlyOccupied, enemyPieces))
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 void generateCastling(MoveList& moves, const Position& position, const AttackInfo& enemyPieces)
 {
     PColor sideToMove = position.getSideToMove();
     Square kingSquare = position.getKingSquare(sideToMove);
 
     Bitboard friendlyOccupied = position.getOccupied(sideToMove);
+    Bitboard fullOccupied = position.getOccupied();
 
-    if (position.canCastle(sideToMove == PColor::WHITE ? WHITE_KINGSIDE : BLACK_KINGSIDE))
+    bool isWhite = sideToMove == PColor::WHITE;
+
+    int rightOffset = isWhite ? 0 : 2;
+    int homeRank = isWhite ? 0 : 7;
+
+    for (int i = 0; i < 2; ++i)
     {
-        Bitboard emptySquares = BETWEEN[kingSquare][kingSquare + 3];
+        int right = rightOffset + i;
 
-        if (!(emptySquares & position.getOccupied()) &&
-            !Attacks::getAttackers(kingSquare + 1, sideToMove, friendlyOccupied, enemyPieces) &&
-            !Attacks::getAttackers(kingSquare + 2, sideToMove, friendlyOccupied, enemyPieces))
+        if (!position.canCastle(right))
+            continue;
+
+        bool isKingside = i == 0;
+
+        Square kingDestination = homeRank * 8 + (isKingside ? 6 : 2);
+        Square rookDestination = homeRank * 8 + (isKingside ? 5 : 3);
+
+        Square rookSquare = position.getCastlingRookSquare(right);
+
+        if (canCastle(kingSquare, kingDestination, rookSquare, rookDestination, friendlyOccupied, enemyPieces, fullOccupied, sideToMove))
         {
-            moves.append(MovePacker::encodeMove(kingSquare, kingSquare + 2, MovePacker::Flag::CASTLE_KINGSIDE));
-        }
-    }
-
-    if (position.canCastle(sideToMove == PColor::WHITE ? WHITE_QUEENSIDE : BLACK_QUEENSIDE))
-    {
-        Bitboard emptySquares = BETWEEN[kingSquare - 4][kingSquare];
-
-        if (!(emptySquares & position.getOccupied()) &&
-            !Attacks::getAttackers(kingSquare - 1, sideToMove, friendlyOccupied, enemyPieces) &&
-            !Attacks::getAttackers(kingSquare - 2, sideToMove, friendlyOccupied, enemyPieces))
-        {
-            moves.append(MovePacker::encodeMove(kingSquare, kingSquare - 2, MovePacker::Flag::CASTLE_QUEENSIDE));
+            auto flag = isKingside ? MovePacker::Flag::CASTLE_KINGSIDE : MovePacker::Flag::CASTLE_QUEENSIDE;
+            moves.append(MovePacker::encodeMove(kingSquare, kingDestination, flag));
         }
     }
 }

@@ -9,7 +9,7 @@ namespace Zobrist
 
     inline uint64_t PIECE_KEYS[14][64];
     inline uint64_t SIDE_TO_MOVE;
-    inline uint64_t CASTLING_RIGHTS[16];
+    inline uint64_t CASTLING_RIGHTS[4][64];
     inline uint64_t EN_PASSANT_FILE[8];
 
     inline void generate_keys()
@@ -26,8 +26,13 @@ namespace Zobrist
 
         SIDE_TO_MOVE = rng();
 
-        for (int i = 0; i < 16; ++i)
-            CASTLING_RIGHTS[i] = rng();
+        for (int i = 0; i < 4; ++i)
+        {
+            for (int j = 0; j < 64; ++j)
+            {
+                CASTLING_RIGHTS[i][j] = rng();
+            }
+        }
 
         for (int i = 0; i < 8; ++i)
             EN_PASSANT_FILE[i] = rng();

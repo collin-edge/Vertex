@@ -14,7 +14,12 @@
 UCI::UCI() : options
 {
     {"Hash", SPIN, 32, 16, 4096},
-    {"Threads", SPIN, 1, 1, 16}
+    {"Clear Hash", BUTTON},
+    {"Threads", SPIN, 1, 1, 16},
+    {"MultiPV", SPIN, 1, 1, 16},
+
+    {"UCI_Chess960", CHECK, false},
+    {"UCI_ShowWDL", CHECK, false},
 }
 {
     Zobrist::generate_keys();
@@ -33,7 +38,7 @@ UCI::UCI() : options
         {"quit", &UCI::handleQuit},
 
         // custom stuff
-         {"perft", &UCI::handlePERFT},
+        {"perft", &UCI::handlePERFT},
     };
 }
 

@@ -12,7 +12,13 @@ struct UndoInfo
     Move move;
     Piece capturedPiece = EMPTY;
 
-    uint8_t castlingRights;
+    std::array<Square, 4> castlingRights{
+        NO_SQUARE,
+        NO_SQUARE,
+        NO_SQUARE,
+        NO_SQUARE
+    };
+
     uint8_t enPassantSquare;
 
     uint16_t halfmoveClock;
@@ -32,7 +38,13 @@ private:
 
     PColor sideToMove;
 
-    uint8_t castlingRights = 0; // 4 bits for all 4 castling rights
+    std::array<Square, 4> castlingRights{
+        NO_SQUARE,
+        NO_SQUARE,
+        NO_SQUARE,
+        NO_SQUARE
+    };
+
     Square enPassantSquare = NO_SQUARE; // The target square that a pawn would move to whenever capturing with En Passant, that's what FEN does
 
     uint16_t halfmoveClock;
@@ -45,7 +57,7 @@ public:
     void move(Square start, Square end);
 
     void switchTurn();
-    void clearCastlingRights(uint8_t rights);
+    void clearCastlingRight(std::size_t right);
     void setEnPassant(Square square);
     void clearEnPassant();
 
@@ -86,9 +98,14 @@ public:
         return sideToMove;
     }
 
-    constexpr bool canCastle(uint8_t right) const
+    constexpr bool canCastle(std::size_t right) const
     {
-        return (castlingRights & right) != 0;
+        return castlingRights[right] != NO_SQUARE;
+    }
+
+    constexpr Square getCastlingRookSquare(std::size_t right) const
+    {
+        return castlingRights[right];
     }
 
     constexpr Square getEnPassant() const
